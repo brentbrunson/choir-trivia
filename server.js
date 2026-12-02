@@ -12,6 +12,7 @@ const save = () => { try { fs.writeFileSync(DATA, JSON.stringify(setup, null, 1)
 
 const G = { phase: 'lobby', players: {}, qs: [], qi: -1, startAt: 0, endsAt: 0, answers: {} };
 let timer = null;
+const revoked = new Set(); // name+token pairs the host removed - they can't silently rejoin
 const clients = new Map(); // res -> player name or ''
 
 const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -95,7 +96,7 @@ function host(b) {
     case 'extend': if (G.phase === 'question') { G.endsAt += 10000; clearTimeout(timer); timer = setTimeout(reveal, G.endsAt - Date.now() + 600); push(); } break;
     case 'reset': clearTimeout(timer); G.phase = 'lobby'; G.qi = -1; G.answers = {}; G.qs = [];
       for (const p of Object.values(G.players)) { p.score = 0; p.t = 0; p.gain = 0; } push(); break;
-    case 'kick': delete G.players[b.name]; push(); break;
+    case 'kick': { const p = G.players[b.name]; if (p) revoked.add(b.name + '\u0000' + p.token); delete G.players[b.name]; delete G.answers[b.name]; push(); break; }
     case 'clearplayers': G.players = {}; push(); break;
   }
   return '';
@@ -137,10 +138,16 @@ http.createServer((req, res) => {
       }
       if (url === '/api/join') {
         const name = canon(b.name); if (!name || !b.token) return json(res, { ok: false, error: 'unknown' });
+        if (revoked.has(name + '\u0000' + b.token)) return json(res, { ok: false, error: 'revoked' });
         const ex = G.players[name];
         if (ex && ex.token !== b.token) return json(res, { ok: false, error: 'taken' });
         if (!ex) G.players[name] = { name, token: b.token, score: 0, t: 0, gain: 0 };
         push(); return json(res, { ok: true, name });
+      }
+      if (url === '/api/leave') {
+        const p = G.players[canon(b.name)];
+        if (p && p.token === b.token) { delete G.players[p.name]; delete G.answers[p.name]; push(); }
+        return json(res, { ok: true });
       }
       if (url === '/api/submit') {
         const name = canon(b.name), p = G.players[name], fact = String(b.fact || '').trim().slice(0, 240);

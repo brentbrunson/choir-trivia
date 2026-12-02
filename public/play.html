@@ -17,20 +17,34 @@ textarea{height:90px;resize:none;margin-top:8px;-webkit-user-select:text;user-se
 .small{opacity:.6;font-size:13px;letter-spacing:.05em}
 </style></head><body><div class="wrap">
 <div class="eyebrow">Bethesda Choir</div>
-<div id="pick"><h1 class="serif">Who's Who?</h1><div class="rule"></div><div class="small" style="font-size:15px">Find your name to join</div>
+<div id="pick"><h1 class="serif">Who's Who?</h1><div class="rule"></div><div class="small" style="font-size:15px">Find your name to join</div><div id="notice" class="small" style="color:#f3dfa6;margin-top:10px"></div>
 <input id="q" placeholder="Search your name" style="margin-top:14px" oninput="renderList()" autocomplete="off"><div id="list"></div></div>
-<div id="main" class="hide"><h1 class="serif" id="me" style="font-size:30px"></h1><div id="body"></div></div>
+<div id="confirm" class="hide"><div class="card" style="margin-top:40px"><div class="small" style="font-size:15px;line-height:1.5">Would you like to join the party as</div><div class="big" id="cname" style="font-size:38px;margin:12px 0 20px"></div><button class="y" style="width:100%;padding:16px" onclick="doJoin()">Yes, that's me</button><button style="width:100%;margin-top:10px;padding:16px" onclick="back()">Go back</button></div></div>
+<div id="main" class="hide"><h1 class="serif" id="me" style="font-size:30px"></h1><div id="body"></div><div class="small" style="margin-top:26px;text-decoration:underline" onclick="leave()">Not you? Change name</div></div>
 </div>
 <script>
 const $=x=>document.getElementById(x);const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 let tok=localStorage.ttoken||(localStorage.ttoken=Math.random().toString(36).slice(2)+Date.now().toString(36)),name=localStorage.tname||'',S=null,off=0,R={roster:[],joined:[]},sent='';
 const post=(u,b)=>fetch(u,{method:'POST',body:JSON.stringify(b)}).then(r=>r.json());
+let listSig='',pending='',rejoining=false;
 function loadRoster(){return fetch('/api/roster').then(r=>r.json()).then(r=>{R=r;renderList()})}
-function renderList(){const f=$('q').value.toLowerCase();$('list').innerHTML=R.roster.filter(n=>n.toLowerCase().includes(f)).map(n=>'<button data-n="'+esc(n)+'">'+esc(n)+'</button>').join('')||'<div class="small" style="padding:16px">No match — ask the host.</div>';
- document.querySelectorAll('#list button').forEach(b=>b.onclick=()=>join(b.dataset.n))}
-function join(n){post('/api/join',{name:n,token:tok}).then(r=>{if(r.ok){name=r.name;localStorage.tname=name;enter()}else if(r.error==='taken')alert('That name is already claimed on another phone. Ask the host to free it up.');else alert('Name not found.')})}
-function enter(){$('pick').classList.add('hide');$('main').classList.remove('hide');$('me').textContent=name;connect()}
-let es;function connect(){if(es)es.close();es=new EventSource('/events?name='+encodeURIComponent(name));es.onmessage=e=>{S=JSON.parse(e.data);off=S.now-Date.now();if(!S.me){localStorage.removeItem('tname');post('/api/join',{name,token:tok}).then(r=>{if(!r.ok)location.reload()});return}render()};es.onerror=()=>{es.close();setTimeout(connect,1000)}}
+function renderList(force){const f=$('q').value.toLowerCase();const avail=R.roster.filter(n=>!R.joined.includes(n)&&n.toLowerCase().includes(f));
+ const sig=avail.join('|');if(sig===listSig&&!force)return;listSig=sig;const l=$('list'),st=l.scrollTop;
+ l.innerHTML=avail.map(n=>'<button data-n="'+esc(n)+'">'+esc(n)+'</button>').join('')||'<div class="small" style="padding:16px">No names left'+(f?' matching that search':'')+' — ask the host.</div>';
+ l.scrollTop=st;document.querySelectorAll('#list button').forEach(b=>b.onclick=()=>choose(b.dataset.n))}
+setInterval(()=>{if(!$('pick').classList.contains('hide'))loadRoster()},3000);
+function choose(n){pending=n;$('cname').textContent=n;$('pick').classList.add('hide');$('confirm').classList.remove('hide')}
+function back(){pending='';$('confirm').classList.add('hide');$('pick').classList.remove('hide');loadRoster()}
+function doJoin(){const n=pending;post('/api/join',{name:n,token:tok}).then(r=>{if(r.ok){name=r.name;localStorage.tname=name;$('notice').textContent='';enter()}
+ else if(r.error==='taken'){back();$('notice').textContent='Someone just claimed '+n+'. Please pick again.';listSig='';loadRoster()}
+ else if(r.error==='revoked'){back();$('notice').textContent='The host removed that name from this phone — ask them to help.'}
+ else{back();$('notice').textContent='Name not found.'}})}
+function showPicker(msg){name='';localStorage.removeItem('tname');if(es)es.close();lastKey='';S=null;$('main').classList.add('hide');$('confirm').classList.add('hide');$('pick').classList.remove('hide');$('notice').textContent=msg||'';listSig='';loadRoster()}
+function leave(){if(!confirm('Switch to a different name?'))return;post('/api/leave',{name,token:tok}).then(()=>showPicker('Pick your name again.'))}
+function enter(){$('pick').classList.add('hide');$('confirm').classList.add('hide');$('main').classList.remove('hide');$('me').textContent=name;connect()}
+let es;function connect(){if(es)es.close();es=new EventSource('/events?name='+encodeURIComponent(name));es.onmessage=e=>{S=JSON.parse(e.data);off=S.now-Date.now();
+ if(!S.me){if(rejoining)return;rejoining=true;post('/api/join',{name,token:tok}).then(r=>{rejoining=false;if(!r.ok)showPicker(r.error==='revoked'?'The host reset your name. Please pick again.':'Please pick your name again.')}).catch(()=>{rejoining=false});return}
+ render()};es.onerror=()=>{es.close();if(name)setTimeout(connect,1000)}}
 function factForm(){return '<div class="card"><div class="eyebrow" style="font-size:11px">Share a fun fact about you</div><textarea id="fact" maxlength="240" placeholder="e.g. I once met three U.S. presidents"></textarea><button class="y" style="margin-top:10px;width:100%" onclick="sendFact()">Send to host</button><div class="small" id="fmsg" style="margin-top:8px">'+esc(sent)+'</div></div>'}
 function sendFact(){const f=$('fact').value.trim();if(!f)return;post('/api/submit',{name,token:tok,fact:f}).then(r=>{sent=r.ok?'Thanks! Send another if you like.':'Could not send — try again.';if(r.ok)$('fact').value='';$('fmsg').textContent=sent})}
 function answer(i){navigator.vibrate&&navigator.vibrate(40);S.me.answered=true;S.me.choice=i;render();post('/api/answer',{name,token:tok,choice:i})}
@@ -49,5 +63,5 @@ function render(){const m=S.me,b=$('body');let key=S.phase+S.qi+'|'+m.answered+'
   b.innerHTML=head+(m.subject?'<div class="card"><div class="big">That was you!</div></div>':'<div class="card"><div class="big">'+(m.choice<0?'Time\'s up':ok?'Correct!':'Not quite')+'</div>'+(ok?'<div style="font-size:26px;color:var(--gold2);font-weight:700">+'+m.gain+'</div>':'<div class="small">It was '+esc(S.reveal.subject)+'</div>')+'</div>')+'<div class="card"><div class="small">Your score</div><div class="big">'+m.score+'</div><div class="small">Rank '+m.rank+' of '+S.joined+'</div></div>';return}
  if(S.phase==='final'){b.innerHTML='<div class="card"><div class="small">Final</div><div class="big" style="font-size:54px">#'+m.rank+'</div><div class="small">of '+S.joined+'</div><div class="big">'+m.score+' pts</div></div>'}}
 setInterval(()=>{const i=document.querySelector('#bar i');if(i&&S&&S.phase==='question'){const left=Math.max(0,S.endsAt-(Date.now()+off)),tot=S.duration*1000;i.style.transform='scaleX('+Math.min(1,left/tot)+')'}},60);
-loadRoster().then(()=>{if(name&&R.roster.includes(name))post('/api/join',{name,token:tok}).then(r=>{if(r.ok)enter()})});
+loadRoster().then(()=>{if(name&&R.roster.includes(name))post('/api/join',{name,token:tok}).then(r=>{if(r.ok)enter();else showPicker(r.error==='revoked'?'The host reset your name. Please pick again.':'')});else if(name)showPicker('')});
 </script></body></html>

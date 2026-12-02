@@ -52,7 +52,7 @@ function render(){const p=S.phase,b=$('banner');
  $('bStart').disabled=p!=='lobby';$('bNext').disabled=!(p==='stage'||p==='question'||p==='reveal');$('bNext').textContent=p==='stage'?'Show question & start timer ▸':p==='question'?'Reveal answer ▸':(p==='reveal'&&S.qi+1>=S.total?'Show final results ▸':'Next question ▸');$('bExt').disabled=p!=='question';
  $('status').textContent=S.joined+' players joined'+(p==='question'?' · '+S.answered+' / '+S.eligible+' answered':'');
  }
-let names=[];function drawPlayers(){fetch('/api/roster').then(r=>r.json()).then(r=>{$('pool').textContent=r.pool;$('players').innerHTML=r.joined.map(n=>'<span class="pl">'+esc(n)+'<button onclick="act(\'kick\',{name:\''+n.replace(/'/g,"\\'")+'\'})" title="Free this name">✕</button></span>').join('')})}
+let names=[];function drawPlayers(){fetch('/api/roster').then(r=>r.json()).then(r=>{$('pool').textContent=r.pool;$('players').innerHTML=r.joined.map(n=>'<span class="pl">'+esc(n)+'<button onclick="act(\'kick\',{name:\''+n.replace(/'/g,"\\'")+'\'})" title="Remove from the game and free this name">✕</button></span>').join('')})}
 setInterval(drawPlayers,3000);drawPlayers();
 function connect(){const es=new EventSource('/events');es.onmessage=e=>{S=JSON.parse(e.data);render()};es.onerror=()=>{es.close();setTimeout(connect,1000)}}gate().then(()=>{connect();load()});
 </script></body></html>
