@@ -37,6 +37,9 @@ function render(force){const v=$('v');const sig=S.phase+'|'+S.qi+'|'+(S.phase===
  if(sig===lastSig&&!force)return;lastSig=sig;
  if(S.phase==='lobby'){let q='';if(joinUrl){const qr=qrcode(0,'M');qr.addData(joinUrl);qr.make();q=qr.createSvgTag({cellSize:4,margin:0,scalable:true})}
   v.innerHTML='<div class="eyebrow" style="font-size:1.6vw">Scan with your phone camera to join</div><div id="qr">'+q+'</div><div class="url">'+esc(joinUrl)+'</div><div class="cnt">'+S.joined+' joined</div>';return}
+ if(S.phase==='stage'){
+  v.innerHTML='<div class="meta" style="margin-top:0"><span>Question '+(S.qi+1)+' of '+S.total+'</span><span></span></div><div class="who" style="margin:3vh 0 4vh;font-size:4.6vw">Will these four please stand?</div>'+
+  '<div class="grid">'+S.q.options.map((o,i)=>'<div class="o"><b>'+L[i]+'</b>'+esc(o)+'</div>').join('')+'</div><div class="eyebrow" style="font-size:1.5vw;margin-top:4vh;opacity:.8">Question coming up…</div>';return}
  if(S.phase==='question'||S.phase==='reveal'){const rv=S.reveal;
   v.innerHTML='<div class="meta" style="margin-top:0"><span>Question '+(S.qi+1)+' of '+S.total+'</span><span id="ans">'+(rv?'':S.answered+' / '+S.eligible+' answered')+'</span></div>'+
   (rv?'<div class="who" style="margin-top:2vh">It was '+esc(rv.subject)+'!</div>':'')+

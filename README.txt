@@ -13,7 +13,8 @@ BEFORE THE GAME (host page)
   Setup is saved in data.json, so it survives restarting.
 
 PLAYING
-  Start game -> each question shows the fact + 4 names. Everyone taps an answer on their phone.
+  Start game -> the 4 names appear on the big screen (phones say "Get ready"). Those 4 people stand.
+  Press "Show question & start timer" -> the fact appears, phones unlock, the clock starts. Everyone taps an answer.
   Reveal happens when everyone has answered or time runs out. "Next" moves on. "+10 sec" adds time.
   Scoring: 500 for correct + up to 500 for speed. The person the fact is about sits that question out.
   Ties are broken by total answer time on correct answers.

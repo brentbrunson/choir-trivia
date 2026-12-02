@@ -21,11 +21,11 @@ const curQ = () => G.qs[G.qi];
 const eligible = () => { const q = curQ(); return Object.keys(G.players).filter(n => !q || n !== q.answer).length; };
 
 function view(name) {
-  const q = curQ(), r = ranking(), inQ = G.phase === 'question' || G.phase === 'reveal';
+  const q = curQ(), r = ranking(), inQ = G.phase === 'question' || G.phase === 'reveal', shown = inQ || G.phase === 'stage';
   const v = {
     phase: G.phase, joined: r.length, qi: G.qi, total: G.qs.length, duration: setup.duration,
     endsAt: G.endsAt, now: Date.now(), answered: Object.keys(G.answers).length, eligible: eligible(),
-    q: inQ && q ? { fact: q.fact, options: q.options } : null,
+    q: shown && q ? { fact: G.phase === 'stage' ? '' : q.fact, options: q.options } : null,
     reveal: G.phase === 'reveal' && q ? { correct: q.correct, subject: q.answer, dist: [0, 1, 2, 3].map(i => Object.values(G.answers).filter(a => a.choice === i).length) } : null,
     top: r.slice(0, 10).map(p => ({ name: p.name, score: p.score, gain: p.gain })),
   };
@@ -39,10 +39,15 @@ function view(name) {
 setInterval(() => { for (const res of clients.keys()) res.write(': ping\n\n'); }, 20000);
 function push() { for (const [res, name] of clients) res.write('data: ' + JSON.stringify(view(name)) + '\n\n'); }
 
-function startQ(i) {
-  G.qi = i; G.phase = 'question'; G.answers = {}; G.startAt = Date.now();
-  G.endsAt = G.startAt + setup.duration * 1000;
+function stageQ(i) {   // show the 4 names; people stand; no question yet, no answering
+  clearTimeout(timer);
+  G.qi = i; G.phase = 'stage'; G.answers = {}; G.startAt = 0; G.endsAt = 0;
   for (const p of Object.values(G.players)) p.gain = 0;
+  push();
+}
+function beginQ() {    // host reveals the question and the clock starts
+  if (G.phase !== 'stage') return;
+  G.phase = 'question'; G.startAt = Date.now(); G.endsAt = G.startAt + setup.duration * 1000;
   clearTimeout(timer); timer = setTimeout(reveal, setup.duration * 1000 + 600);
   push();
 }
@@ -75,10 +80,11 @@ function host(b) {
       const qs = buildQuestions();
       if (!qs.length || setup.roster.length < 4) return 'Need at least 4 names and 1 question with a valid answer.';
       G.qs = qs; for (const p of Object.values(G.players)) { p.score = 0; p.t = 0; p.gain = 0; }
-      startQ(0); break; }
+      stageQ(0); break; }
     case 'next':
-      if (G.phase === 'question') reveal();
-      else if (G.phase === 'reveal') { if (G.qi + 1 < G.qs.length) startQ(G.qi + 1); else { G.phase = 'final'; push(); } }
+      if (G.phase === 'stage') beginQ();
+      else if (G.phase === 'question') reveal();
+      else if (G.phase === 'reveal') { if (G.qi + 1 < G.qs.length) stageQ(G.qi + 1); else { G.phase = 'final'; push(); } }
       break;
     case 'reveal': reveal(); break;
     case 'extend': if (G.phase === 'question') { G.endsAt += 10000; clearTimeout(timer); timer = setTimeout(reveal, G.endsAt - Date.now() + 600); push(); } break;

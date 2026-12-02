@@ -48,8 +48,8 @@ function demo(){if(!confirm('Replace the roster and questions with demo data?'))
  $('roster').value=n.join('\n');Q=[['I once met three U.S. presidents','Alice Baker'],['I have run a marathon on every continent but one','Ben Carter'],['I can solve a Rubik\'s cube in under a minute','Carla Diaz'],['I was a extra in a Hollywood movie','David Evans']].map(a=>({fact:a[0],answer:a[1]}));saveSetup()}
 setInterval(()=>fetch('/api/setup',{headers:H()}).then(r=>r.json()).then(s=>{setup.submissions=s.submissions;drawSubs()}),4000);
 function render(){const p=S.phase,b=$('banner');
- b.textContent={lobby:'Lobby — waiting to start',question:'Question '+(S.qi+1)+' of '+S.total+' — live',reveal:'Question '+(S.qi+1)+' of '+S.total+' — answer shown',final:'Game over'}[p];
- $('bStart').disabled=p!=='lobby';$('bNext').disabled=!(p==='question'||p==='reveal');$('bNext').textContent=p==='question'?'Reveal answer ▸':(p==='reveal'&&S.qi+1>=S.total?'Show final results ▸':'Next question ▸');$('bExt').disabled=p!=='question';
+ b.textContent={lobby:'Lobby — waiting to start',stage:'Question '+(S.qi+1)+' of '+S.total+' — 4 people standing',question:'Question '+(S.qi+1)+' of '+S.total+' — live',reveal:'Question '+(S.qi+1)+' of '+S.total+' — answer shown',final:'Game over'}[p];
+ $('bStart').disabled=p!=='lobby';$('bNext').disabled=!(p==='stage'||p==='question'||p==='reveal');$('bNext').textContent=p==='stage'?'Show question & start timer ▸':p==='question'?'Reveal answer ▸':(p==='reveal'&&S.qi+1>=S.total?'Show final results ▸':'Next question ▸');$('bExt').disabled=p!=='question';
  $('status').textContent=S.joined+' players joined'+(p==='question'?' · '+S.answered+' / '+S.eligible+' answered':'');
  }
 let names=[];function drawPlayers(){fetch('/api/roster').then(r=>r.json()).then(r=>{$('players').innerHTML=r.joined.map(n=>'<span class="pl">'+esc(n)+'<button onclick="act(\'kick\',{name:\''+n.replace(/'/g,"\\'")+'\'})" title="Free this name">✕</button></span>').join('')})}

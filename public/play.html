@@ -39,6 +39,7 @@ function render(){const m=S.me,b=$('body');let key=S.phase+S.qi+'|'+m.answered+'
  if(S.phase==='lobby'){ if(lastKey!=='lobby'){b.innerHTML='<div class="card"><div class="big">You\'re in</div><div class="small">Waiting for the host to start…</div></div>'+factForm();lastKey='lobby'} $('main').dataset.k='';return}
  if(key===lastKey)return;lastKey=key;
  const head='<div class="small" style="margin-top:8px">Question '+(S.qi+1)+' of '+S.total+'</div>';
+ if(S.phase==='stage'){b.innerHTML=head+'<div class="card"><div class="big">Get ready</div><div class="small">Watch the screen. Answers open when the question appears.</div></div>';return}
  if(S.phase==='question'){
   if(m.subject){b.innerHTML=head+'<div class="card"><div class="big">This one\'s about you</div><div class="small">Keep a poker face.</div></div>';return}
   const L='ABCD';
