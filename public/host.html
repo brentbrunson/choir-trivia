@@ -1,0 +1,58 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Who's Who? — Host</title><link rel="stylesheet" href="/style.css">
+<style>
+body{padding:26px;max-width:980px;margin:auto}h1{font-size:38px;margin:6px 0 4px}
+.card{background:#ffffff0a;border:1px solid #d9b66a30;border-radius:18px;padding:18px;margin:16px 0}
+#banner{font-family:var(--serif);font-size:28px;text-align:center;padding:16px;border-radius:14px;background:#ffffff0d;margin-bottom:12px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:10px 0}
+h2{font-size:12px;letter-spacing:.3em;text-transform:uppercase;color:var(--gold);margin:0 0 10px;font-weight:600}
+.q{display:grid;grid-template-columns:28px 1fr 220px 36px;gap:8px;margin:8px 0;align-items:center}.q span{opacity:.6}
+.bad{outline:2px solid #ff6b6b}textarea{min-height:150px}.sub{display:grid;grid-template-columns:150px 1fr auto;gap:10px;padding:8px 0;border-bottom:1px solid #fff1;align-items:center;font-size:15px}
+.pl{display:inline-flex;gap:6px;align-items:center;background:#ffffff12;border-radius:999px;padding:4px 6px 4px 12px;margin:3px;font-size:14px}.pl button{padding:0 8px;font-size:14px;border-radius:50%}
+.small{opacity:.6;font-size:13px}
+</style></head><body>
+<div class="eyebrow">Bethesda Choir · Host</div><h1 class="serif">Who's Who?</h1>
+<div class="card"><div id="banner">Lobby</div>
+<div class="row"><button class="g" id="bStart" onclick="act('start')">▶ Start game</button><button class="y" id="bNext" onclick="act('next')">Next ▸</button>
+<button id="bExt" onclick="act('extend')">+10 sec</button><button onclick="window.open('/display','_blank')">Open big screen</button><button class="r" onclick="if(confirm('Back to lobby and reset all scores?'))act('reset')">Reset game</button></div>
+<div class="small" id="status"></div><div id="players" style="margin-top:8px"></div></div>
+
+<div class="card"><h2>Setup</h2>
+<div class="row"><label>Seconds per question</label><input id="dur" type="number" min="5" max="60" style="width:90px" value="20" onchange="saveSetup()"><button onclick="demo()">Load demo data (for testing)</button><span id="saved" class="small"></span></div>
+<h2 style="margin-top:16px">Choir names — one per line (<span id="rc">0</span>)</h2>
+<textarea id="roster" placeholder="Paste all choir member names here, one per line" onchange="saveSetup()"></textarea>
+<h2 style="margin-top:16px">Questions — fun fact + who it's about</h2><div id="qs"></div>
+<div class="row"><button onclick="addQ()">+ Add question</button><span class="small">Pick the name from your list. Players never see the answer until reveal.</span></div></div>
+
+<div class="card"><h2>Fun facts submitted from phones (<span id="sc">0</span>)</h2><div id="subs" class="small">None yet.</div></div>
+<datalist id="dl"></datalist>
+<script>
+const $=x=>document.getElementById(x);const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let setup={roster:[],questions:[],duration:20,submissions:[]},S={phase:'lobby',top:[]},Q=[];
+let KEY=localStorage.hostkey||'';const H=()=>({'x-host-key':KEY});
+const post=(u,b)=>fetch(u,{method:'POST',headers:H(),body:JSON.stringify(b)}).then(r=>r.json());
+async function gate(){const a=await fetch('/api/auth',{headers:H()}).then(r=>r.json());if(a.required&&!a.ok){KEY=prompt('Host password:')||'';localStorage.hostkey=KEY;return gate()}}
+function act(a,x){post('/api/host',Object.assign({action:a},x||{})).then(r=>{if(!r.ok&&r.error)alert(r.error)})}
+function load(){return fetch('/api/setup',{headers:H()}).then(r=>r.json()).then(s=>{setup=s;fill(true)})}
+function fill(first){if(first){$('roster').value=setup.roster.join('\n');$('dur').value=setup.duration;Q=setup.questions.length?setup.questions.map(q=>({...q})):[{fact:'',answer:''}];drawQ()}
+ $('rc').textContent=setup.roster.length;$('dl').innerHTML=setup.roster.map(n=>'<option value="'+esc(n)+'">').join('');drawSubs()}
+function drawQ(){$('qs').innerHTML=Q.map((q,i)=>{const bad=q.answer&&!setup.roster.some(n=>n.toLowerCase()===q.answer.trim().toLowerCase());
+ return '<div class="q"><span>'+(i+1)+'</span><input value="'+esc(q.fact)+'" placeholder="Fun fact (e.g. I once met three presidents)" onchange="Q['+i+'].fact=this.value;saveSetup()"><input list="dl" class="'+(bad?'bad':'')+'" value="'+esc(q.answer)+'" placeholder="Who is it?" onchange="Q['+i+'].answer=this.value;saveSetup(true)"><button onclick="Q.splice('+i+',1);drawQ();saveSetup()">✕</button></div>'}).join('')}
+function addQ(){Q.push({fact:'',answer:''});drawQ()}
+function saveSetup(redraw){const roster=$('roster').value.split('\n').map(s=>s.trim()).filter(Boolean);
+ post('/api/setup',{roster,questions:Q.filter(q=>q.fact||q.answer),duration:$('dur').value}).then(r=>{setup=r.setup;fill(false);if(redraw||true)drawQ();$('saved').textContent='Saved ✓'})}
+function drawSubs(){const s=setup.submissions||[];$('sc').textContent=s.length;if(!s.length){$('subs').innerHTML='None yet.';return}
+ $('subs').innerHTML=s.map(x=>'<div class="sub"><b>'+esc(x.name)+'</b><span style="font-size:16px;color:#f5efe0">'+esc(x.fact)+'</span><span><button class="y" onclick="use(\''+x.id+'\')">Use ▸</button> <button onclick="rm(\''+x.id+'\')">✕</button></span></div>').join('')}
+function use(id){const x=setup.submissions.find(s=>s.id===id);if(!x)return;if(Q.length===1&&!Q[0].fact&&!Q[0].answer)Q=[];Q.push({fact:x.fact,answer:x.name});drawQ();post('/api/setup',{questions:Q,removeSubs:[id]}).then(r=>{setup=r.setup;fill(false)})}
+function rm(id){post('/api/setup',{removeSubs:[id]}).then(r=>{setup=r.setup;drawSubs()})}
+function demo(){if(!confirm('Replace the roster and questions with demo data?'))return;const n='Alice Baker,Ben Carter,Carla Diaz,David Evans,Emma Foster,Frank Garcia,Grace Hill,Henry Ito,Isla Jones,Jack Kim,Kara Lopez,Liam Moore'.split(',');
+ $('roster').value=n.join('\n');Q=[['I once met three U.S. presidents','Alice Baker'],['I have run a marathon on every continent but one','Ben Carter'],['I can solve a Rubik\'s cube in under a minute','Carla Diaz'],['I was a extra in a Hollywood movie','David Evans']].map(a=>({fact:a[0],answer:a[1]}));saveSetup()}
+setInterval(()=>fetch('/api/setup',{headers:H()}).then(r=>r.json()).then(s=>{setup.submissions=s.submissions;drawSubs()}),4000);
+function render(){const p=S.phase,b=$('banner');
+ b.textContent={lobby:'Lobby — waiting to start',question:'Question '+(S.qi+1)+' of '+S.total+' — live',reveal:'Question '+(S.qi+1)+' of '+S.total+' — answer shown',final:'Game over'}[p];
+ $('bStart').disabled=p!=='lobby';$('bNext').disabled=!(p==='question'||p==='reveal');$('bNext').textContent=p==='question'?'Reveal answer ▸':(p==='reveal'&&S.qi+1>=S.total?'Show final results ▸':'Next question ▸');$('bExt').disabled=p!=='question';
+ $('status').textContent=S.joined+' players joined'+(p==='question'?' · '+S.answered+' / '+S.eligible+' answered':'');
+ }
+let names=[];function drawPlayers(){fetch('/api/roster').then(r=>r.json()).then(r=>{$('players').innerHTML=r.joined.map(n=>'<span class="pl">'+esc(n)+'<button onclick="act(\'kick\',{name:\''+n.replace(/'/g,"\\'")+'\'})" title="Free this name">✕</button></span>').join('')})}
+setInterval(drawPlayers,3000);drawPlayers();
+function connect(){const es=new EventSource('/events');es.onmessage=e=>{S=JSON.parse(e.data);render()};es.onerror=()=>{es.close();setTimeout(connect,1000)}}gate().then(()=>{connect();load()});
+</script></body></html>

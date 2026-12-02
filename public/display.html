@@ -1,0 +1,52 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Bethesda Choir — Who's Who?</title><link rel="stylesheet" href="/style.css">
+<script src="/qrcode.js"></script>
+<style>
+body{display:flex;flex-direction:column;align-items:center;padding:3.5vh 4vw;overflow:hidden;height:100vh;text-align:center}
+.eyebrow{font-size:1.3vw;letter-spacing:.5em;padding-left:.5em}
+h1{font-size:6.4vw;line-height:1;margin:1vh 0}
+#v{width:100%;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center}
+#qr{background:#f5efe0;padding:1.6vw;border-radius:1.6vw;width:23vw;height:23vw;margin:2vh 0}#qr svg{width:100%;height:100%}
+.url{font-size:2vw;letter-spacing:.08em;color:var(--gold2)}.cnt{font-size:2.2vw;margin-top:1.6vh;opacity:.85}
+.fact{font-family:var(--serif);font-style:italic;font-size:4vw;line-height:1.25;color:var(--gold2);max-width:82vw;margin:1vh 0 3vh}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:1.4vw;width:100%}
+.o{display:flex;align-items:center;gap:1.4vw;background:#ffffff10;border:1px solid #ffffff25;border-radius:1.4vw;padding:2.4vh 1.8vw;font-size:2.8vw;text-align:left;position:relative;transition:.3s}
+.o b{display:inline-flex;flex:none;width:3.6vw;height:3.6vw;border-radius:50%;align-items:center;justify-content:center;background:var(--gold);color:#2a2108;font-size:2vw}
+.o.ok{background:linear-gradient(180deg,#f3dfa6,#d9b66a);color:#2a2108;border-color:#f3dfa6;box-shadow:0 0 3vw #d9b66a80}.o.ok b{background:#2a2108;color:var(--gold2)}
+.o.no{opacity:.3}.o i{position:absolute;right:1.6vw;font-style:normal;font-size:2vw;opacity:.8}
+#bar{width:100%;height:1vh;border-radius:1vh;background:#ffffff18;overflow:hidden;margin-top:3vh}#bar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,var(--gold),var(--gold2));transform-origin:left}
+.meta{display:flex;justify-content:space-between;width:100%;font-size:1.6vw;letter-spacing:.2em;text-transform:uppercase;color:var(--gold);margin-top:1.4vh}
+.who{font-family:var(--serif);font-style:italic;font-size:5vw;color:var(--gold2);margin:0 0 2vh}
+.chips{display:flex;gap:1.2vw;margin-top:3vh;justify-content:center;flex-wrap:wrap}
+.chip{background:#ffffff0d;border:1px solid #d9b66a30;border-radius:1.2vw;padding:1.2vh 1.6vw;font-size:1.8vw;min-width:15vw}.chip span{display:block;font-family:var(--serif);font-size:2.6vw;color:var(--gold2)}.chip em{font-style:normal;color:#7ee0a8;font-size:1.4vw}
+.pod{display:flex;align-items:flex-end;gap:2vw;margin-top:3vh}
+.pod div{width:24vw;border-radius:1.6vw 1.6vw 0 0;padding:2vh 1vw;background:linear-gradient(180deg,#ffffff18,#ffffff08);border:1px solid #d9b66a40}
+.pod .n{font-size:2.6vw;font-weight:600}.pod .s{font-family:var(--serif);font-style:italic;font-size:3vw;color:var(--gold2)}
+.first{height:30vh;background:linear-gradient(180deg,#d9b66a55,#d9b66a14)!important;border-color:var(--gold)!important}.second{height:22vh}.third{height:17vh}
+.rest{columns:2;column-gap:5vw;font-size:1.9vw;margin-top:2.6vh;text-align:left}.rest div{padding:.4vh 0}.rest b{color:var(--gold2);display:inline-block;width:3vw}
+</style></head><body>
+<div class="eyebrow">Bethesda Choir</div><h1 class="serif">Who's Who?</h1>
+<div id="v"></div>
+<script>
+const $=x=>document.getElementById(x);const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let S=null,off=0,joinUrl='',lastSig='',L='ABCD';
+fetch('/api/info').then(r=>r.json()).then(i=>{joinUrl=i.url;if(S)render(true)});
+function chips(top,n){return '<div class="chips">'+top.slice(0,n).map((t,i)=>'<div class="chip">'+(i+1)+'. '+esc(t.name)+'<span>'+t.score+'</span>'+(t.gain?'<em>+'+t.gain+'</em>':'')+'</div>').join('')+'</div>'}
+function render(force){const v=$('v');const sig=S.phase+'|'+S.qi+'|'+(S.phase==='lobby'?S.joined:'')+'|'+(S.phase==='question'?'':S.top.map(t=>t.name+t.score).join());
+ if(S.phase==='question'){ // only update counter while timing
+   if(sig===lastSig){const a=$('ans');if(a)a.textContent=S.answered+' / '+S.eligible+' answered';return} }
+ if(sig===lastSig&&!force)return;lastSig=sig;
+ if(S.phase==='lobby'){let q='';if(joinUrl){const qr=qrcode(0,'M');qr.addData(joinUrl);qr.make();q=qr.createSvgTag({cellSize:4,margin:0,scalable:true})}
+  v.innerHTML='<div class="eyebrow" style="font-size:1.6vw">Scan with your phone camera to join</div><div id="qr">'+q+'</div><div class="url">'+esc(joinUrl)+'</div><div class="cnt">'+S.joined+' joined</div>';return}
+ if(S.phase==='question'||S.phase==='reveal'){const rv=S.reveal;
+  v.innerHTML='<div class="meta" style="margin-top:0"><span>Question '+(S.qi+1)+' of '+S.total+'</span><span id="ans">'+(rv?'':S.answered+' / '+S.eligible+' answered')+'</span></div>'+
+  (rv?'<div class="who" style="margin-top:2vh">It was '+esc(rv.subject)+'!</div>':'')+
+  '<div class="fact" style="'+(rv?'font-size:2.6vw;margin:0 0 2.4vh':'')+'">“'+esc(S.q.fact)+'”</div>'+
+  '<div class="grid">'+S.q.options.map((o,i)=>'<div class="o '+(rv?(i===rv.correct?'ok':'no'):'')+'"><b>'+L[i]+'</b>'+esc(o)+(rv?'<i>'+rv.dist[i]+'</i>':'')+'</div>').join('')+'</div>'+
+  (rv?chips(S.top,5):'<div id="bar"><i></i></div>');return}
+ if(S.phase==='final'){const t=S.top;
+  v.innerHTML='<div class="eyebrow" style="font-size:1.6vw">Congratulations</div><div class="fact" style="font-size:6vw;margin:1vh 0">'+(t[0]?esc(t[0].name):'')+'</div>'+
+  '<div class="pod">'+[1,0,2].map(i=>t[i]?'<div class="'+['first','second','third'][i]+'"><div style="all:unset"><span class="n">'+(i+1)+'. '+esc(t[i].name)+'</span><br><span class="s">'+t[i].score+'</span></div></div>':'').join('')+'</div>'+
+  '<div class="rest">'+t.slice(3,10).map((x,i)=>'<div><b>'+(i+4)+'</b>'+esc(x.name)+' — '+x.score+'</div>').join('')+'</div>'}}
+setInterval(()=>{const i=document.querySelector('#bar i');if(i&&S&&S.phase==='question'){const left=Math.max(0,S.endsAt-(Date.now()+off));i.style.transform='scaleX('+Math.min(1,left/(S.duration*1000))+')'}},60);
+function connect(){const es=new EventSource('/events');es.onmessage=e=>{S=JSON.parse(e.data);off=S.now-Date.now();render()};es.onerror=()=>{es.close();setTimeout(connect,1000)}}connect();
+</script></body></html>

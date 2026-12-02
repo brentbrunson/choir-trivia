@@ -1,0 +1,14 @@
+:root{--gold:#d9b66a;--gold2:#f3dfa6;--serif:'Bodoni 72','Didot','Playfair Display',Georgia,serif;--sans:'Avenir Next','Avenir','SF Pro Display',-apple-system,'Helvetica Neue',sans-serif}
+*{box-sizing:border-box}
+body{margin:0;font-family:var(--sans);color:#f5efe0;min-height:100vh;background:radial-gradient(ellipse at 50% -10%,#1d4a35 0,#0b241a 55%,#050d09 100%) fixed}
+.eyebrow{font-size:12px;letter-spacing:.38em;text-transform:uppercase;color:var(--gold)}
+.serif{font-family:var(--serif);font-style:italic;font-weight:400;color:var(--gold2)}
+.rule{width:60px;height:1px;background:var(--gold);margin:14px auto;opacity:.7}
+.hide{display:none!important}
+button{font-family:var(--sans);font-size:15px;font-weight:600;letter-spacing:.04em;padding:13px 20px;border-radius:999px;border:1px solid #ffffff30;cursor:pointer;color:#f5efe0;background:#ffffff12}
+button:hover:not(:disabled){background:#ffffff22}button:disabled{opacity:.3;cursor:default}
+.g{background:linear-gradient(180deg,#3fae78,#2a8a5c);border-color:#5fd09a;color:#fff}
+.r{background:linear-gradient(180deg,#d4414f,#a8202e);border-color:#ff8a94;color:#fff}
+.y{background:linear-gradient(180deg,var(--gold2),var(--gold));border-color:var(--gold2);color:#2a2108}
+input,textarea,select{font-family:var(--sans);font-size:16px;padding:12px 14px;border-radius:12px;border:1px solid #d9b66a55;background:#ffffff0f;color:#fff;outline:none;width:100%}
+input:focus,textarea:focus{border-color:var(--gold)}::placeholder{color:#fff6}

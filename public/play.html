@@ -1,0 +1,52 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Bethesda Choir — Who's Who?</title><link rel="stylesheet" href="/style.css">
+<style>
+body{padding:22px;display:flex;flex-direction:column;align-items:center;text-align:center;-webkit-user-select:none;user-select:none}
+.wrap{width:100%;max-width:440px}h1{font-size:36px;line-height:1.05;margin:10px 0 4px}
+#list{max-height:52vh;overflow:auto;margin-top:12px;text-align:left;border-radius:14px;border:1px solid #d9b66a25}
+#list button{display:block;width:100%;text-align:left;border-radius:0;border:0;border-bottom:1px solid #ffffff10;background:transparent;font-size:18px;padding:14px 16px;font-weight:500}
+#list button.taken{opacity:.35}
+.card{background:#ffffff0d;border:1px solid #d9b66a30;border-radius:18px;padding:18px;margin-top:16px}
+.opt{display:flex;align-items:center;gap:14px;width:100%;text-align:left;font-size:21px;padding:18px 16px;margin:10px 0;border-radius:16px;background:#ffffff12;border:1px solid #ffffff25;font-weight:500;letter-spacing:0}
+.opt b{display:inline-flex;width:34px;height:34px;border-radius:50%;align-items:center;justify-content:center;background:var(--gold);color:#2a2108;font-size:16px;flex:none}
+.opt.sel{background:linear-gradient(180deg,var(--gold2),var(--gold));color:#2a2108;border-color:var(--gold2)}.opt.sel b{background:#2a2108;color:var(--gold2)}
+.opt.dim{opacity:.35}
+#bar{height:8px;border-radius:8px;background:#ffffff18;overflow:hidden;margin:14px 0 4px}#bar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,var(--gold),var(--gold2));transform-origin:left}
+.big{font-family:var(--serif);font-style:italic;font-size:34px;color:var(--gold2);margin:6px 0}
+textarea{height:90px;resize:none;margin-top:8px;-webkit-user-select:text;user-select:text}input{-webkit-user-select:text;user-select:text}
+.small{opacity:.6;font-size:13px;letter-spacing:.05em}
+</style></head><body><div class="wrap">
+<div class="eyebrow">Bethesda Choir</div>
+<div id="pick"><h1 class="serif">Who's Who?</h1><div class="rule"></div><div class="small" style="font-size:15px">Find your name to join</div>
+<input id="q" placeholder="Search your name" style="margin-top:14px" oninput="renderList()" autocomplete="off"><div id="list"></div></div>
+<div id="main" class="hide"><h1 class="serif" id="me" style="font-size:30px"></h1><div id="body"></div></div>
+</div>
+<script>
+const $=x=>document.getElementById(x);const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let tok=localStorage.ttoken||(localStorage.ttoken=Math.random().toString(36).slice(2)+Date.now().toString(36)),name=localStorage.tname||'',S=null,off=0,R={roster:[],joined:[]},sent='';
+const post=(u,b)=>fetch(u,{method:'POST',body:JSON.stringify(b)}).then(r=>r.json());
+function loadRoster(){return fetch('/api/roster').then(r=>r.json()).then(r=>{R=r;renderList()})}
+function renderList(){const f=$('q').value.toLowerCase();$('list').innerHTML=R.roster.filter(n=>n.toLowerCase().includes(f)).map(n=>'<button data-n="'+esc(n)+'">'+esc(n)+'</button>').join('')||'<div class="small" style="padding:16px">No match — ask the host.</div>';
+ document.querySelectorAll('#list button').forEach(b=>b.onclick=()=>join(b.dataset.n))}
+function join(n){post('/api/join',{name:n,token:tok}).then(r=>{if(r.ok){name=r.name;localStorage.tname=name;enter()}else if(r.error==='taken')alert('That name is already claimed on another phone. Ask the host to free it up.');else alert('Name not found.')})}
+function enter(){$('pick').classList.add('hide');$('main').classList.remove('hide');$('me').textContent=name;connect()}
+let es;function connect(){if(es)es.close();es=new EventSource('/events?name='+encodeURIComponent(name));es.onmessage=e=>{S=JSON.parse(e.data);off=S.now-Date.now();if(!S.me){localStorage.removeItem('tname');post('/api/join',{name,token:tok}).then(r=>{if(!r.ok)location.reload()});return}render()};es.onerror=()=>{es.close();setTimeout(connect,1000)}}
+function factForm(){return '<div class="card"><div class="eyebrow" style="font-size:11px">Share a fun fact about you</div><textarea id="fact" maxlength="240" placeholder="e.g. I once met three U.S. presidents"></textarea><button class="y" style="margin-top:10px;width:100%" onclick="sendFact()">Send to host</button><div class="small" id="fmsg" style="margin-top:8px">'+esc(sent)+'</div></div>'}
+function sendFact(){const f=$('fact').value.trim();if(!f)return;post('/api/submit',{name,token:tok,fact:f}).then(r=>{sent=r.ok?'Thanks! Send another if you like.':'Could not send — try again.';if(r.ok)$('fact').value='';$('fmsg').textContent=sent})}
+function answer(i){navigator.vibrate&&navigator.vibrate(40);S.me.answered=true;S.me.choice=i;render();post('/api/answer',{name,token:tok,choice:i})}
+let lastKey='';
+function render(){const m=S.me,b=$('body');let key=S.phase+S.qi+'|'+m.answered+'|'+m.choice+'|'+m.score+'|'+m.subject;
+ if(S.phase==='lobby'){ if(lastKey!=='lobby'){b.innerHTML='<div class="card"><div class="big">You\'re in</div><div class="small">Waiting for the host to start…</div></div>'+factForm();lastKey='lobby'} $('main').dataset.k='';return}
+ if(key===lastKey)return;lastKey=key;
+ const head='<div class="small" style="margin-top:8px">Question '+(S.qi+1)+' of '+S.total+'</div>';
+ if(S.phase==='question'){
+  if(m.subject){b.innerHTML=head+'<div class="card"><div class="big">This one\'s about you</div><div class="small">Keep a poker face.</div></div>';return}
+  const L='ABCD';
+  b.innerHTML=head+'<div class="serif" style="font-size:22px;margin:10px 0 4px">Who is it?</div><div id="bar"><i></i></div>'+S.q.options.map((o,i)=>'<button class="opt '+(m.answered?(m.choice===i?'sel':'dim'):'')+'" '+(m.answered?'disabled':'')+' onclick="answer('+i+')"><b>'+L[i]+'</b>'+esc(o)+'</button>').join('')+(m.answered?'<div class="small">Locked in — watch the big screen</div>':'');
+  return}
+ if(S.phase==='reveal'){const ok=m.choice===S.reveal.correct;
+  b.innerHTML=head+(m.subject?'<div class="card"><div class="big">That was you!</div></div>':'<div class="card"><div class="big">'+(m.choice<0?'Time\'s up':ok?'Correct!':'Not quite')+'</div>'+(ok?'<div style="font-size:26px;color:var(--gold2);font-weight:700">+'+m.gain+'</div>':'<div class="small">It was '+esc(S.reveal.subject)+'</div>')+'</div>')+'<div class="card"><div class="small">Your score</div><div class="big">'+m.score+'</div><div class="small">Rank '+m.rank+' of '+S.joined+'</div></div>';return}
+ if(S.phase==='final'){b.innerHTML='<div class="card"><div class="small">Final</div><div class="big" style="font-size:54px">#'+m.rank+'</div><div class="small">of '+S.joined+'</div><div class="big">'+m.score+' pts</div></div>'}}
+setInterval(()=>{const i=document.querySelector('#bar i');if(i&&S&&S.phase==='question'){const left=Math.max(0,S.endsAt-(Date.now()+off)),tot=S.duration*1000;i.style.transform='scaleX('+Math.min(1,left/tot)+')'}},60);
+loadRoster().then(()=>{if(name&&R.roster.includes(name))post('/api/join',{name,token:tok}).then(r=>{if(r.ok)enter()})});
+</script></body></html>
