@@ -6,7 +6,7 @@ const HOST_KEY = process.env.HOST_KEY || '';
 const hostOK = req => !HOST_KEY || req.headers['x-host-key'] === HOST_KEY;
 const DATA = path.join(process.env.DATA_DIR || __dirname, 'data.json');
 
-let setup = { roster: [], questions: [], duration: 20, submissions: [] };
+let setup = { roster: [], questions: [], duration: 20, submissions: [], submitters: [] };
 try { setup = Object.assign(setup, JSON.parse(fs.readFileSync(DATA, 'utf8'))); } catch (e) {}
 const save = () => { try { fs.writeFileSync(DATA, JSON.stringify(setup, null, 1)); } catch (e) { console.log('save failed', e.message); } };
 
@@ -64,11 +64,16 @@ function reveal() {
   }
   G.phase = 'reveal'; push();
 }
+// Wrong-answer pool: people who joined on a phone AND sent in a fun fact.
+const pool = () => Object.keys(G.players).filter(n => (setup.submitters || []).includes(n));
 function buildQuestions() {
-  const out = [];
+  const out = [], P = pool();
   for (const sq of setup.questions) {
     const ans = canon(sq.answer); if (!ans || !String(sq.fact || '').trim()) continue;
-    const others = shuffle(setup.roster.filter(n => n !== ans)).slice(0, 3);
+    let others = shuffle(P.filter(n => n !== ans)).slice(0, 3);
+    // fallback only if the pool is too small: joined players, then the full roster
+    if (others.length < 3) others = others.concat(shuffle(Object.keys(G.players).filter(n => n !== ans && !others.includes(n)))).slice(0, 3);
+    if (others.length < 3) others = others.concat(shuffle(setup.roster.filter(n => n !== ans && !others.includes(n)))).slice(0, 3);
     const options = shuffle([ans, ...others]);
     out.push({ fact: sq.fact.trim(), answer: ans, options, correct: options.indexOf(ans) });
   }
@@ -116,7 +121,7 @@ http.createServer((req, res) => {
   }
   if (url === '/api/info') { const proto = (req.headers['x-forwarded-proto'] || 'http').split(',')[0], hostH = req.headers['x-forwarded-host'] || req.headers.host || (lan() + ':' + PORT); return json(res, { url: proto + '://' + hostH + '/' }); }
   if (url === '/api/auth') return json(res, { ok: hostOK(req), required: !!HOST_KEY });
-  if (url === '/api/roster') return json(res, { roster: setup.roster, joined: Object.keys(G.players) });
+  if (url === '/api/roster') return json(res, { roster: setup.roster, joined: Object.keys(G.players), pool: pool().length });
   if (url === '/api/setup' && req.method === 'GET') { if (!hostOK(req)) { res.writeHead(401); return res.end('{}'); } return json(res, setup); }
   if (req.method === 'POST' && url.startsWith('/api/')) {
     let body = ''; req.on('data', d => body += d);
@@ -140,6 +145,7 @@ http.createServer((req, res) => {
       if (url === '/api/submit') {
         const name = canon(b.name), p = G.players[name], fact = String(b.fact || '').trim().slice(0, 240);
         if (!p || p.token !== b.token || !fact) return json(res, { ok: false });
+        if (!setup.submitters.includes(name)) setup.submitters.push(name);
         setup.submissions.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name, fact }); save();
         return json(res, { ok: true });
       }

@@ -14,7 +14,7 @@ h2{font-size:12px;letter-spacing:.3em;text-transform:uppercase;color:var(--gold)
 <div class="card"><div id="banner">Lobby</div>
 <div class="row"><button class="g" id="bStart" onclick="act('start')">▶ Start game</button><button class="y" id="bNext" onclick="act('next')">Next ▸</button>
 <button id="bExt" onclick="act('extend')">+10 sec</button><button onclick="window.open('/display','_blank')">Open big screen</button><button class="r" onclick="if(confirm('Back to lobby and reset all scores?'))act('reset')">Reset game</button></div>
-<div class="small" id="status"></div><div id="players" style="margin-top:8px"></div></div>
+<div class="small" id="status"></div><div class="small">Wrong-answer pool: <b id="pool">0</b> people who joined and sent a fact (needs at least 4 for a clean game; otherwise other joined players fill in).</div><div id="players" style="margin-top:8px"></div></div>
 
 <div class="card"><h2>Setup</h2>
 <div class="row"><label>Seconds per question</label><input id="dur" type="number" min="5" max="60" style="width:90px" value="20" onchange="saveSetup()"><button onclick="demo()">Load demo data (for testing)</button><span id="saved" class="small"></span></div>
@@ -52,7 +52,7 @@ function render(){const p=S.phase,b=$('banner');
  $('bStart').disabled=p!=='lobby';$('bNext').disabled=!(p==='stage'||p==='question'||p==='reveal');$('bNext').textContent=p==='stage'?'Show question & start timer ▸':p==='question'?'Reveal answer ▸':(p==='reveal'&&S.qi+1>=S.total?'Show final results ▸':'Next question ▸');$('bExt').disabled=p!=='question';
  $('status').textContent=S.joined+' players joined'+(p==='question'?' · '+S.answered+' / '+S.eligible+' answered':'');
  }
-let names=[];function drawPlayers(){fetch('/api/roster').then(r=>r.json()).then(r=>{$('players').innerHTML=r.joined.map(n=>'<span class="pl">'+esc(n)+'<button onclick="act(\'kick\',{name:\''+n.replace(/'/g,"\\'")+'\'})" title="Free this name">✕</button></span>').join('')})}
+let names=[];function drawPlayers(){fetch('/api/roster').then(r=>r.json()).then(r=>{$('pool').textContent=r.pool;$('players').innerHTML=r.joined.map(n=>'<span class="pl">'+esc(n)+'<button onclick="act(\'kick\',{name:\''+n.replace(/'/g,"\\'")+'\'})" title="Free this name">✕</button></span>').join('')})}
 setInterval(drawPlayers,3000);drawPlayers();
 function connect(){const es=new EventSource('/events');es.onmessage=e=>{S=JSON.parse(e.data);render()};es.onerror=()=>{es.close();setTimeout(connect,1000)}}gate().then(()=>{connect();load()});
 </script></body></html>
